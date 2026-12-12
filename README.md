@@ -48,6 +48,7 @@ A multi-user to-do list web application built with **Next.js (App Router)**, **T
    git clone <your-repo-url>
    cd ImpactAfrica
    npm install
+   
    ```
 2. Create `.env.local` from `.env.example` and set your `MONGODB_URI`
 3. Start the development server:
