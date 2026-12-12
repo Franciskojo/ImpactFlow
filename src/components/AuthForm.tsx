@@ -17,11 +17,11 @@ import { showSuccessToast } from '@/lib/swal';
 
 type AuthMode = 'login' | 'signup';
 
-export function AuthForm() {
+export function AuthForm({ initialMode = 'login' }: { initialMode?: AuthMode }) {
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
 
-  const [mode, setMode] = useState<AuthMode>('login');
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
