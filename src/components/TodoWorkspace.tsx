@@ -675,7 +675,7 @@ export function TodoWorkspace({ initialUser }: TodoWorkspaceProps) {
   );
 
   return (
-    <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950">
+    <div className="min-h-screen flex overflow-x-hidden bg-slate-50 dark:bg-slate-950">
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}
       </div>
@@ -801,7 +801,7 @@ export function TodoWorkspace({ initialUser }: TodoWorkspaceProps) {
                           if (e.key === 'Escape') setRenamingListId(null);
                         }}
                         maxLength={100}
-                        className="flex-1 rounded-xl border border-indigo-400 bg-white dark:bg-slate-900 px-3 py-1.5 text-lg font-bold text-slate-900 dark:text-white outline-none"
+                        className="min-w-0 flex-1 rounded-xl border border-indigo-400 bg-white dark:bg-slate-900 px-3 py-1.5 text-base sm:text-lg font-bold text-slate-900 dark:text-white outline-none"
                       />
                       <button
                         type="submit"
@@ -868,7 +868,7 @@ export function TodoWorkspace({ initialUser }: TodoWorkspaceProps) {
                     onChange={(e) => setNewItemText(e.target.value)}
                     placeholder={`Add a task to "${activeList.name}"…`}
                     maxLength={500}
-                    className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-indigo-500 outline-none"
+                    className="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-base sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-indigo-500 outline-none"
                   />
                   <div className="flex gap-2">
                     <div className="relative flex-1 sm:flex-none">
@@ -885,7 +885,7 @@ export function TodoWorkspace({ initialUser }: TodoWorkspaceProps) {
                         value={newItemDueDate}
                         onChange={(e) => setNewItemDueDate(e.target.value)}
                         title="Optional due date"
-                        className="w-full sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-9 pr-3 py-2.5 text-sm text-slate-700 dark:text-slate-200 outline-none focus:border-indigo-500"
+                        className="w-full min-w-0 sm:w-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-9 pr-3 py-2.5 text-base sm:text-sm text-slate-700 dark:text-slate-200 outline-none focus:border-indigo-500"
                       />
                     </div>
                     <button

@@ -112,7 +112,7 @@ export function TodoItemRow({
                 if (e.key === 'Escape') cancelEditing();
               }}
               maxLength={500}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-base sm:text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-500"
             />
           </div>
 
@@ -192,7 +192,7 @@ export function TodoItemRow({
       } ${isDragging ? 'opacity-40' : 'opacity-100'}`}
     >
       <div
-        className="mt-0.5 text-slate-300 dark:text-slate-600 group-hover:text-slate-400 dark:group-hover:text-slate-500 cursor-grab active:cursor-grabbing shrink-0"
+        className="hidden sm:block mt-0.5 text-slate-300 dark:text-slate-600 group-hover:text-slate-400 dark:group-hover:text-slate-500 cursor-grab active:cursor-grabbing shrink-0"
         title="Drag to reorder"
         aria-hidden="true"
       >

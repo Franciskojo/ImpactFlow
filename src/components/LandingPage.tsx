@@ -28,18 +28,18 @@ export function LandingPage() {
   const { theme, toggleTheme } = useTheme();
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-slate-50 via-white to-indigo-50/40 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900 text-slate-900 dark:text-slate-100">
+    <div className="min-h-screen flex flex-col overflow-x-hidden bg-gradient-to-b from-slate-50 via-white to-indigo-50/40 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900 text-slate-900 dark:text-slate-100">
       {/* Header */}
       <header className="sticky top-0 z-20 backdrop-blur-md bg-white/80 dark:bg-slate-950/80 border-b border-slate-200/80 dark:border-slate-800/80">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
+          <Link href="/" className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <Logo size="sm" />
-            <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+            <span className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white">
               ImpactFlow
             </span>
           </Link>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={toggleTheme}
@@ -50,16 +50,15 @@ export function LandingPage() {
             </button>
             <Link
               href="/login"
-              className="px-3.5 py-2 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              className="whitespace-nowrap px-2.5 sm:px-3.5 py-2 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
             >
               Log in
             </Link>
             <Link
               href="/login?mode=signup"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm shadow-indigo-600/20 transition"
+              className="whitespace-nowrap px-2.5 sm:px-3.5 py-2 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
             >
-              Get started
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              Sign up
             </Link>
           </div>
         </div>
@@ -88,14 +87,8 @@ export function LandingPage() {
                   href="/login?mode=signup"
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition"
                 >
-                  Create free account
+                  Get started
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  href="/login"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 px-6 py-3 text-sm font-semibold text-slate-800 dark:text-slate-200 transition"
-                >
-                  Sign in to your lists
                 </Link>
               </div>
 
@@ -233,22 +226,11 @@ export function LandingPage() {
 
       {/* Footer */}
       <footer className="border-t border-slate-200/80 dark:border-slate-800/80 py-6">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
           <div className="flex items-center gap-2">
             <Logo size="sm" className="w-5 h-5" />
             <span className="font-semibold text-slate-700 dark:text-slate-300">ImpactFlow</span>
             <span>· Simple, secure task management</span>
-          </div>
-          <div className="flex items-center gap-4">
-            <Link href="/login" className="hover:text-slate-900 dark:hover:text-white transition">
-              Log in
-            </Link>
-            <Link
-              href="/login?mode=signup"
-              className="hover:text-slate-900 dark:hover:text-white transition"
-            >
-              Sign up
-            </Link>
           </div>
         </div>
       </footer>
