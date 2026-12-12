@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: impactflow-app
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm run start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB_NAME
+        value: taskflow
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SEED_DEMO_ACCOUNT
+        value: "true"

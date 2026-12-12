@@ -1,0 +1,23 @@
+name: Daily Todo Reminders
+
+on:
+  schedule:
+    # Runs every day at 09:00 UTC
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+
+jobs:
+  send-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger automatic incomplete-todo reminders
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Skipping reminder cron: APP_URL or CRON_SECRET secret is not configured."
+            exit 0
+          fi
+          curl -fsS -X POST "${APP_URL}/api/reminders/send" \
+            -H "Authorization: Bearer ${CRON_SECRET}"

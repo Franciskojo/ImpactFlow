@@ -1,0 +1,35 @@
+{
+  "name": "impactflow-todo-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A simple, secure multi-user to-do list web app built with Next.js, TypeScript, Tailwind CSS, and MongoDB.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "lucide-react": "^0.475.0",
+    "mongodb": "^6.15.0",
+    "next": "^15.2.4",
+    "nodemailer": "^10.6.6",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "sweetalert2": "^11.26.26"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.0.14",
+    "@types/node": "^22.13.10",
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "tailwindcss": "^4.0.14",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.8"
+  }
+}
