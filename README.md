@@ -1,6 +1,6 @@
 # ImpactFlow — Simple, Secure To-Do List Web App
 
-A multi-user to-do list web application built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, and **MongoDB**. Designed for security, responsiveness, and easy deployment to **Vercel** or **Render** with **MongoDB Atlas**.
+A multi-user to-do list web application built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, and **MongoDB**. Designed for security, responsiveness, and deployment on **Vercel** with **MongoDB Atlas**.
 
 
 ## What Was Built
@@ -38,7 +38,7 @@ A multi-user to-do list web application built with **Next.js (App Router)**, **T
 | Database | MongoDB (official `mongodb` Node.js driver; MongoDB Atlas in production) |
 | Security | `crypto.scrypt` password hashing (random 16-byte salt + `timingSafeEqual`), SHA-256 hashed DB session tokens, security headers (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`), auth rate limiting |
 | Testing & CI | Vitest + GitHub Actions |
-| Hosting | Vercel or Render (with MongoDB Atlas free M0 cluster) 
+| Hosting | Vercel (with MongoDB Atlas free M0 cluster) |
 
 
 
@@ -54,7 +54,6 @@ A multi-user to-do list web application built with **Next.js (App Router)**, **T
    ```bash
    npm run dev
    ```
-4. Open [http://localhost:3000](http://localhost:3000). On first request, MongoDB indexes and the demo account (`demo@taskflow.app` / `DemoPass123!`) are created automatically.
 
 ### Running Tests & Production Build
 ```bash
