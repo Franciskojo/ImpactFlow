@@ -455,7 +455,7 @@ export function TodoWorkspace({ initialUser }: TodoWorkspaceProps) {
 
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
     void showSuccessToast('Logged out');
-    router.push('/login');
+    router.push('/');
     router.refresh();
   };
 
