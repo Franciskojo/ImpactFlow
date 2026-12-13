@@ -1,7 +1,7 @@
 import { MongoClient, ObjectId, type Db } from 'mongodb';
 import { hashPassword } from './password';
 import type { IncompleteListSummary } from './email';
-import type { TodoItem, TodoList } from './types';
+import type { SharedUser, TodoItem, TodoList } from './types';
 
 export interface UserRecord {
   id: string;
@@ -40,6 +40,19 @@ export interface DatabaseStore {
   deleteItem(itemId: string, userId: string): Promise<boolean>;
   reorderItems(listId: string, userId: string, itemIds: string[]): Promise<boolean>;
   clearCompletedItems(listId: string, userId: string): Promise<number | null>;
+  shareListWithEmail(
+    listId: string,
+    ownerId: string,
+    targetEmail: string
+  ): Promise<
+    | { ok: true; sharedWith: SharedUser[] }
+    | { ok: false; status: 400 | 404; error: string }
+  >;
+  unshareListWithUser(
+    listId: string,
+    ownerId: string,
+    targetUserId: string
+  ): Promise<SharedUser[] | null>;
   createPasswordResetToken(userId: string, tokenHash: string, expiresAt: Date): Promise<void>;
   consumePasswordResetToken(tokenHash: string): Promise<string | null>;
   updateUserPassword(userId: string, passwordHash: string): Promise<void>;
@@ -72,6 +85,7 @@ interface MongoListDoc {
   _id: ObjectId;
   userId: ObjectId;
   name: string;
+  sharedWith?: ObjectId[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -118,6 +132,7 @@ async function createMongoStore(uri: string, dbName?: string): Promise<DatabaseS
     sessions.createIndex({ tokenHash: 1 }, { unique: true }),
     sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     lists.createIndex({ userId: 1, createdAt: 1 }),
+    lists.createIndex({ sharedWith: 1 }),
     items.createIndex({ listId: 1, position: 1 }),
     passwordResets.createIndex({ tokenHash: 1 }, { unique: true }),
     passwordResets.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
@@ -292,18 +307,57 @@ async function createMongoStore(uri: string, dbName?: string): Promise<DatabaseS
     async getListsByUser(userId) {
       const userOid = toObjectId(userId);
       if (!userOid) return [];
-      const docs = await lists.find({ userId: userOid }).sort({ createdAt: 1, _id: 1 }).toArray();
+      const docs = await lists
+        .find({ $or: [{ userId: userOid }, { sharedWith: userOid }] })
+        .sort({ createdAt: 1, _id: 1 })
+        .toArray();
       const counts = await getCountsForLists(docs.map((d) => d._id));
+
+      // Batch-resolve owner & collaborator profiles
+      const relatedUserIds = new Map<string, ObjectId>();
+      for (const doc of docs) {
+        relatedUserIds.set(doc.userId.toHexString(), doc.userId);
+        for (const sw of doc.sharedWith ?? []) {
+          relatedUserIds.set(sw.toHexString(), sw);
+        }
+      }
+      const userDocs =
+        relatedUserIds.size > 0
+          ? await users
+              .find(
+                { _id: { $in: Array.from(relatedUserIds.values()) } },
+                { projection: { name: 1, email: 1 } }
+              )
+              .toArray()
+          : [];
+      const userMap = new Map<string, SharedUser>();
+      for (const u of userDocs) {
+        const uid = u._id.toHexString();
+        userMap.set(uid, {
+          id: uid,
+          name: u.name || u.email.split('@')[0],
+          email: u.email,
+        });
+      }
 
       return docs.map((doc) => {
         const idHex = doc._id.toHexString();
+        const ownerHex = doc.userId.toHexString();
+        const isOwner = ownerHex === userId;
         const c = counts.get(idHex) ?? { openCount: 0, totalCount: 0 };
+        const sharedWith = (doc.sharedWith ?? [])
+          .map((oid) => userMap.get(oid.toHexString()))
+          .filter((u): u is SharedUser => Boolean(u));
+
         return {
           id: idHex,
-          userId: doc.userId.toHexString(),
+          userId: ownerHex,
           name: doc.name,
           openCount: c.openCount,
           totalCount: c.totalCount,
+          isOwner,
+          ownerEmail: isOwner ? undefined : userMap.get(ownerHex)?.email,
+          sharedWith: isOwner ? sharedWith : [],
           createdAt: doc.createdAt.toISOString(),
           updatedAt: doc.updatedAt.toISOString(),
         };
@@ -318,6 +372,7 @@ async function createMongoStore(uri: string, dbName?: string): Promise<DatabaseS
         _id: new ObjectId(),
         userId: userOid,
         name,
+        sharedWith: [],
         createdAt: now,
         updatedAt: now,
       };
@@ -328,6 +383,8 @@ async function createMongoStore(uri: string, dbName?: string): Promise<DatabaseS
         name: doc.name,
         openCount: 0,
         totalCount: 0,
+        isOwner: true,
+        sharedWith: [],
         createdAt: doc.createdAt.toISOString(),
         updatedAt: doc.updatedAt.toISOString(),
       };
@@ -348,12 +405,27 @@ async function createMongoStore(uri: string, dbName?: string): Promise<DatabaseS
 
       const counts = await getCountsForLists([listOid]);
       const c = counts.get(listOid.toHexString()) ?? { openCount: 0, totalCount: 0 };
+      const sharedDocs =
+        (updated.sharedWith ?? []).length > 0
+          ? await users
+              .find(
+                { _id: { $in: updated.sharedWith } },
+                { projection: { name: 1, email: 1 } }
+              )
+              .toArray()
+          : [];
       return {
         id: updated._id.toHexString(),
         userId: updated.userId.toHexString(),
         name: updated.name,
         openCount: c.openCount,
         totalCount: c.totalCount,
+        isOwner: true,
+        sharedWith: sharedDocs.map((u) => ({
+          id: u._id.toHexString(),
+          name: u.name || u.email.split('@')[0],
+          email: u.email,
+        })),
         createdAt: updated.createdAt.toISOString(),
         updatedAt: updated.updatedAt.toISOString(),
       };
@@ -376,8 +448,11 @@ async function createMongoStore(uri: string, dbName?: string): Promise<DatabaseS
       const userOid = toObjectId(userId);
       if (!listOid || !userOid) return null;
 
-      const owned = await lists.findOne({ _id: listOid, userId: userOid }, { projection: { _id: 1 } });
-      if (!owned) return null;
+      const accessible = await lists.findOne(
+        { _id: listOid, $or: [{ userId: userOid }, { sharedWith: userOid }] },
+        { projection: { _id: 1 } }
+      );
+      if (!accessible) return null;
 
       const docs = await items.find({ listId: listOid }).sort({ position: 1, _id: 1 }).toArray();
       return docs.map(mapItem);
@@ -388,8 +463,11 @@ async function createMongoStore(uri: string, dbName?: string): Promise<DatabaseS
       const userOid = toObjectId(userId);
       if (!listOid || !userOid) return null;
 
-      const owned = await lists.findOne({ _id: listOid, userId: userOid }, { projection: { _id: 1 } });
-      if (!owned) return null;
+      const accessible = await lists.findOne(
+        { _id: listOid, $or: [{ userId: userOid }, { sharedWith: userOid }] },
+        { projection: { _id: 1 } }
+      );
+      if (!accessible) return null;
 
       const last = await items
         .find({ listId: listOid }, { projection: { position: 1 } })
@@ -422,11 +500,11 @@ async function createMongoStore(uri: string, dbName?: string): Promise<DatabaseS
       const existing = await items.findOne({ _id: itemOid });
       if (!existing) return null;
 
-      const owned = await lists.findOne(
-        { _id: existing.listId, userId: userOid },
+      const accessible = await lists.findOne(
+        { _id: existing.listId, $or: [{ userId: userOid }, { sharedWith: userOid }] },
         { projection: { _id: 1 } }
       );
-      if (!owned) return null;
+      if (!accessible) return null;
 
       const now = new Date();
       const setFields: Partial<MongoItemDoc> = { updatedAt: now };
@@ -453,11 +531,11 @@ async function createMongoStore(uri: string, dbName?: string): Promise<DatabaseS
       const existing = await items.findOne({ _id: itemOid });
       if (!existing) return false;
 
-      const owned = await lists.findOne(
-        { _id: existing.listId, userId: userOid },
+      const accessible = await lists.findOne(
+        { _id: existing.listId, $or: [{ userId: userOid }, { sharedWith: userOid }] },
         { projection: { _id: 1 } }
       );
-      if (!owned) return false;
+      if (!accessible) return false;
 
       await items.deleteOne({ _id: itemOid });
       await lists.updateOne({ _id: existing.listId }, { $set: { updatedAt: new Date() } });
@@ -469,8 +547,11 @@ async function createMongoStore(uri: string, dbName?: string): Promise<DatabaseS
       const userOid = toObjectId(userId);
       if (!listOid || !userOid) return false;
 
-      const owned = await lists.findOne({ _id: listOid, userId: userOid }, { projection: { _id: 1 } });
-      if (!owned) return false;
+      const accessible = await lists.findOne(
+        { _id: listOid, $or: [{ userId: userOid }, { sharedWith: userOid }] },
+        { projection: { _id: 1 } }
+      );
+      if (!accessible) return false;
 
       const now = new Date();
       const ops = itemIds
@@ -497,11 +578,91 @@ async function createMongoStore(uri: string, dbName?: string): Promise<DatabaseS
       const userOid = toObjectId(userId);
       if (!listOid || !userOid) return null;
 
-      const owned = await lists.findOne({ _id: listOid, userId: userOid }, { projection: { _id: 1 } });
-      if (!owned) return null;
+      const accessible = await lists.findOne(
+        { _id: listOid, $or: [{ userId: userOid }, { sharedWith: userOid }] },
+        { projection: { _id: 1 } }
+      );
+      if (!accessible) return null;
 
       const res = await items.deleteMany({ listId: listOid, done: true });
       return res.deletedCount;
+    },
+
+    async shareListWithEmail(listId, ownerId, targetEmail) {
+      const listOid = toObjectId(listId);
+      const ownerOid = toObjectId(ownerId);
+      if (!listOid || !ownerOid) {
+        return { ok: false, status: 404, error: 'List not found.' };
+      }
+
+      const owned = await lists.findOne({ _id: listOid, userId: ownerOid });
+      if (!owned) {
+        return { ok: false, status: 404, error: 'List not found.' };
+      }
+
+      const targetUser = await users.findOne({ email: targetEmail });
+      if (!targetUser) {
+        return {
+          ok: false,
+          status: 404,
+          error: 'No registered user found with that email address.',
+        };
+      }
+
+      if (targetUser._id.equals(ownerOid)) {
+        return { ok: false, status: 400, error: 'You already own this list.' };
+      }
+
+      const updated = await lists.findOneAndUpdate(
+        { _id: listOid, userId: ownerOid },
+        { $addToSet: { sharedWith: targetUser._id }, $set: { updatedAt: new Date() } },
+        { returnDocument: 'after' }
+      );
+
+      const ids = updated?.sharedWith ?? [];
+      const sharedDocs =
+        ids.length > 0
+          ? await users
+              .find({ _id: { $in: ids } }, { projection: { name: 1, email: 1 } })
+              .toArray()
+          : [];
+
+      return {
+        ok: true,
+        sharedWith: sharedDocs.map((u) => ({
+          id: u._id.toHexString(),
+          name: u.name || u.email.split('@')[0],
+          email: u.email,
+        })),
+      };
+    },
+
+    async unshareListWithUser(listId, ownerId, targetUserId) {
+      const listOid = toObjectId(listId);
+      const ownerOid = toObjectId(ownerId);
+      const targetOid = toObjectId(targetUserId);
+      if (!listOid || !ownerOid || !targetOid) return null;
+
+      const updated = await lists.findOneAndUpdate(
+        { _id: listOid, userId: ownerOid },
+        { $pull: { sharedWith: targetOid }, $set: { updatedAt: new Date() } },
+        { returnDocument: 'after' }
+      );
+      if (!updated) return null;
+
+      const ids = updated.sharedWith ?? [];
+      const sharedDocs =
+        ids.length > 0
+          ? await users
+              .find({ _id: { $in: ids } }, { projection: { name: 1, email: 1 } })
+              .toArray()
+          : [];
+
+      return sharedDocs.map((u) => ({
+        id: u._id.toHexString(),
+        name: u.name || u.email.split('@')[0],
+        email: u.email,
+      }));
     },
 
     async createPasswordResetToken(userId, tokenHash, expiresAt) {

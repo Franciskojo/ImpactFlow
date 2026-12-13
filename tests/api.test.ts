@@ -30,6 +30,7 @@ import { POST as resetPassword } from '@/app/api/auth/reset-password/route';
 import { POST as sendReminder } from '@/app/api/reminders/send/route';
 import { GET as getLists, POST as createList } from '@/app/api/lists/route';
 import { PATCH as renameList, DELETE as deleteList } from '@/app/api/lists/[id]/route';
+import { POST as shareList, DELETE as unshareList } from '@/app/api/lists/[id]/share/route';
 import { GET as getItems, POST as addItem } from '@/app/api/lists/[id]/items/route';
 import { POST as reorderItems } from '@/app/api/lists/[id]/items/reorder/route';
 import { DELETE as clearCompleted } from '@/app/api/lists/[id]/items/completed/route';
@@ -509,6 +510,126 @@ describe('ImpactFlow API (Next.js + MongoDB)', () => {
       const secondRun = await runAutomaticReminders('http://localhost:3000');
       expect(secondRun.usersNotified).toBe(0);
       expect(getSentEmailsForTests()).toHaveLength(1);
+    });
+  });
+
+  describe('List sharing', () => {
+    it('allows owner to share/unshare a list with another user while protecting owner-only actions', async () => {
+      const ownerRes = await signup(
+        makeRequest('http://localhost/api/auth/signup', {
+          method: 'POST',
+          body: { name: 'Owner', email: 'owner@example.com', password: 'Password123!' },
+        })
+      );
+      const ownerCookie = extractCookie(ownerRes);
+
+      const collabRes = await signup(
+        makeRequest('http://localhost/api/auth/signup', {
+          method: 'POST',
+          body: { name: 'Collab', email: 'collab@example.com', password: 'Password123!' },
+        })
+      );
+      const collabCookie = extractCookie(collabRes);
+      const collabUser = ((await collabRes.json()) as { user: { id: string } }).user;
+
+      const strangerRes = await signup(
+        makeRequest('http://localhost/api/auth/signup', {
+          method: 'POST',
+          body: { name: 'Stranger', email: 'stranger@example.com', password: 'Password123!' },
+        })
+      );
+      const strangerCookie = extractCookie(strangerRes);
+
+      const listRes = await createList(
+        makeRequest('http://localhost/api/lists', {
+          method: 'POST',
+          cookie: ownerCookie,
+          body: { name: 'Team Roadmap' },
+        })
+      );
+      const { list } = (await listRes.json()) as { list: { id: string } };
+
+      // Share with collaborator
+      const shareRes = await shareList(
+        makeRequest(`http://localhost/api/lists/${list.id}/share`, {
+          method: 'POST',
+          cookie: ownerCookie,
+          body: { email: 'collab@example.com' },
+        }),
+        { params: Promise.resolve({ id: list.id }) }
+      );
+      expect(shareRes.status).toBe(200);
+      const shareBody = (await shareRes.json()) as {
+        sharedWith: Array<{ id: string; email: string }>;
+      };
+      expect(shareBody.sharedWith).toHaveLength(1);
+      expect(shareBody.sharedWith[0].email).toBe('collab@example.com');
+
+      // Collaborator sees shared list with isOwner=false
+      const collabListsRes = await getLists(
+        makeRequest('http://localhost/api/lists', { cookie: collabCookie })
+      );
+      const collabLists = (await collabListsRes.json()) as {
+        lists: Array<{ id: string; isOwner: boolean; ownerEmail?: string }>;
+      };
+      expect(collabLists.lists).toHaveLength(1);
+      expect(collabLists.lists[0].isOwner).toBe(false);
+      expect(collabLists.lists[0].ownerEmail).toBe('owner@example.com');
+
+      // Collaborator can add and toggle items in shared list
+      const addRes = await addItem(
+        makeRequest(`http://localhost/api/lists/${list.id}/items`, {
+          method: 'POST',
+          cookie: collabCookie,
+          body: { text: 'Collaborator task' },
+        }),
+        { params: Promise.resolve({ id: list.id }) }
+      );
+      expect(addRes.status).toBe(201);
+
+      // Collaborator CANNOT rename, delete, or re-share owner's list
+      const collabRename = await renameList(
+        makeRequest(`http://localhost/api/lists/${list.id}`, {
+          method: 'PATCH',
+          cookie: collabCookie,
+          body: { name: 'Renamed by Collab' },
+        }),
+        { params: Promise.resolve({ id: list.id }) }
+      );
+      expect(collabRename.status).toBe(404);
+
+      const collabDelete = await deleteList(
+        makeRequest(`http://localhost/api/lists/${list.id}`, {
+          method: 'DELETE',
+          cookie: collabCookie,
+        }),
+        { params: Promise.resolve({ id: list.id }) }
+      );
+      expect(collabDelete.status).toBe(404);
+
+      // Stranger still cannot read or touch the shared list
+      const strangerRead = await getItems(
+        makeRequest(`http://localhost/api/lists/${list.id}/items`, { cookie: strangerCookie }),
+        { params: Promise.resolve({ id: list.id }) }
+      );
+      expect(strangerRead.status).toBe(404);
+
+      // Owner unshares collaborator; collaborator immediately loses access
+      const unshareRes = await unshareList(
+        makeRequest(`http://localhost/api/lists/${list.id}/share`, {
+          method: 'DELETE',
+          cookie: ownerCookie,
+          body: { userId: collabUser.id },
+        }),
+        { params: Promise.resolve({ id: list.id }) }
+      );
+      expect(unshareRes.status).toBe(200);
+
+      const collabAfterUnshare = await getItems(
+        makeRequest(`http://localhost/api/lists/${list.id}/items`, { cookie: collabCookie }),
+        { params: Promise.resolve({ id: list.id }) }
+      );
+      expect(collabAfterUnshare.status).toBe(404);
     });
   });
 });

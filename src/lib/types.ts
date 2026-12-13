@@ -5,12 +5,21 @@ export interface User {
   createdAt: string;
 }
 
+export interface SharedUser {
+  id: string;
+  name: string;
+  email: string;
+}
+
 export interface TodoList {
   id: string;
   userId: string;
   name: string;
   openCount: number;
   totalCount: number;
+  isOwner: boolean;
+  ownerEmail?: string;
+  sharedWith: SharedUser[];
   createdAt: string;
   updatedAt: string;
 }

@@ -14,13 +14,15 @@ import {
   Moon,
   Pencil,
   Plus,
+  Share2,
   Sun,
   Trash2,
   X,
 } from 'lucide-react';
-import type { FilterMode, TodoItem, TodoList, User } from '@/lib/types';
+import type { FilterMode, SharedUser, TodoItem, TodoList, User } from '@/lib/types';
 import { useTheme } from './ThemeProvider';
 import { TodoItemRow } from './TodoItemRow';
+import { ShareListModal } from './ShareListModal';
 import { Logo } from './Logo';
 import {
   confirmAction,
@@ -53,6 +55,9 @@ export function TodoWorkspace({ initialUser }: TodoWorkspaceProps) {
   // Rename list state
   const [renamingListId, setRenamingListId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
+
+  // Share list modal state
+  const [shareModalListId, setShareModalListId] = useState<string | null>(null);
 
   // Add item state
   const [newItemText, setNewItemText] = useState('');
@@ -147,6 +152,41 @@ export function TodoWorkspace({ initialUser }: TodoWorkspaceProps) {
     () => lists.find((l) => l.id === activeListId) ?? null,
     [lists, activeListId]
   );
+
+  const shareModalList = useMemo(
+    () => lists.find((l) => l.id === shareModalListId) ?? null,
+    [lists, shareModalListId]
+  );
+
+  const handleShareList = async (listId: string, email: string) => {
+    const res = await apiFetch<{ sharedWith: SharedUser[] }>(`/api/lists/${listId}/share`, {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+    if (res.ok) {
+      setLists((prev) =>
+        prev.map((l) => (l.id === listId ? { ...l, sharedWith: res.data.sharedWith } : l))
+      );
+      void showSuccessToast(`Shared list with ${email}`);
+      return { ok: true as const, sharedWith: res.data.sharedWith };
+    }
+    return { ok: false as const, error: res.error };
+  };
+
+  const handleUnshareList = async (listId: string, userId: string) => {
+    const res = await apiFetch<{ sharedWith: SharedUser[] }>(`/api/lists/${listId}/share`, {
+      method: 'DELETE',
+      body: JSON.stringify({ userId }),
+    });
+    if (res.ok) {
+      setLists((prev) =>
+        prev.map((l) => (l.id === listId ? { ...l, sharedWith: res.data.sharedWith } : l))
+      );
+      void showSuccessToast('Removed collaborator');
+      return { ok: true as const, sharedWith: res.data.sharedWith };
+    }
+    return { ok: false as const, error: res.error };
+  };
 
   const syncListCounts = useCallback((listId: string, updatedItems: TodoItem[]) => {
     const openCount = updatedItems.filter((i) => !i.done).length;
@@ -608,6 +648,11 @@ export function TodoWorkspace({ initialUser }: TodoWorkspaceProps) {
                         aria-hidden="true"
                       />
                       <span className="truncate">{list.name}</span>
+                      {!list.isOwner && (
+                        <span className="shrink-0 rounded-md bg-violet-100 dark:bg-violet-950/70 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:text-violet-300">
+                          Shared
+                        </span>
+                      )}
                     </span>
                     <span
                       aria-label={`${list.openCount} open items`}
@@ -622,26 +667,28 @@ export function TodoWorkspace({ initialUser }: TodoWorkspaceProps) {
                     </span>
                   </button>
 
-                  <div className="flex items-center shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition">
-                    <button
-                      type="button"
-                      onClick={() => startRenameList(list)}
-                      aria-label={`Rename ${list.name}`}
-                      title="Rename list"
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleRequestDeleteList(list)}
-                      aria-label={`Delete ${list.name}`}
-                      title="Delete list"
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  {list.isOwner && (
+                    <div className="flex items-center shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition">
+                      <button
+                        type="button"
+                        onClick={() => startRenameList(list)}
+                        aria-label={`Rename ${list.name}`}
+                        title="Rename list"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleRequestDeleteList(list)}
+                        aria-label={`Delete ${list.name}`}
+                        title="Delete list"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -829,27 +876,50 @@ export function TodoWorkspace({ initialUser }: TodoWorkspaceProps) {
                     </span>
                     {' · '}
                     <span>{doneCount} completed</span>
+                    {!activeList.isOwner && activeList.ownerEmail && (
+                      <>
+                        {' · '}
+                        <span className="text-violet-600 dark:text-violet-400 font-medium">
+                          Shared by {activeList.ownerEmail}
+                        </span>
+                      </>
+                    )}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => startRenameList(activeList)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
-                  >
-                    <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                    Rename
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleRequestDeleteList(activeList)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    Delete list
-                  </button>
-                </div>
+                {activeList.isOwner && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShareModalListId(activeList.id)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 dark:border-indigo-900/70 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition"
+                    >
+                      <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      Share
+                      {activeList.sharedWith.length > 0 && (
+                        <span className="rounded-full bg-indigo-100 dark:bg-indigo-900/70 px-1.5 py-0.5 text-[10px] font-bold">
+                          {activeList.sharedWith.length}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startRenameList(activeList)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
+                    >
+                      <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                      Rename
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleRequestDeleteList(activeList)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/70 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      Delete list
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Add Item Form */}
@@ -1001,6 +1071,13 @@ export function TodoWorkspace({ initialUser }: TodoWorkspaceProps) {
           )}
         </main>
       </div>
+
+      <ShareListModal
+        list={shareModalList}
+        onClose={() => setShareModalListId(null)}
+        onShare={handleShareList}
+        onUnshare={handleUnshareList}
+      />
     </div>
   );
 }
